@@ -64,8 +64,10 @@ function openFolder(id) {
   if (!path) return 'AgentsView has no project folder for this session';
   if (!mac.exists(path)) return `The project folder no longer exists: ${path}`;
   // Opening anything but a folder would start it.
-  if (!mac.isPlainFolder(path)) return `Not opened, because it is not a plain folder: ${path}`;
-  $.NSWorkspace.sharedWorkspace.openURL($.NSURL.fileURLWithPath(path));
+  /** @type {string} */
+  const folder = mac.resolvePlainFolder(path);
+  if (!folder) return `Not opened, because it is not a plain folder: ${path}`;
+  $.NSWorkspace.sharedWorkspace.openURL($.NSURL.fileURLWithPath(folder));
   return '';
 }
 

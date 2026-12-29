@@ -146,10 +146,11 @@ test('a project folder that is gone is reported', options, async () => {
 });
 
 test('a project folder that would start a program is not opened', options, async () => {
-  for (const name of ['Spam.app', 'spam.command']) {
+  for (const name of ['Spam.app', 'spam.command', 'link']) {
     /** @type {string} */
     const target = path.join(cache, name);
     if (name.endsWith('.app')) fs.mkdirSync(target);
+    else if (name === 'link') fs.symlinkSync(path.join(cache, 'Spam.app'), target);
     else fs.writeFileSync(target, '#!/bin/sh\n', { mode: 0o755 });
     responses = { '/sessions/a/directory': { path: target } };
     assert.match(await execute('act.js', 'a', { action: 'folder' }), /^Not opened, because it is not a plain folder/);

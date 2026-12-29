@@ -127,14 +127,18 @@ function exists(path) {
 }
 
 /**
+ * Follow symbolic links to a plain folder, so not an app or another package.
+ *
  * @param {string} path
- * @returns {boolean} Whether the path is a plain folder, so not an app or another package.
+ * @returns {string} The folder itself, which is safe to open, or an empty string.
  */
-function isPlainFolder(path) {
+function resolvePlainFolder(path) {
+  /** @type {string} */
+  const resolved = ObjC.unwrap($(path).stringByResolvingSymlinksInPath);
   /** @type {any} */
-  const attributes = $.NSFileManager.defaultManager.attributesOfItemAtPathError($(path).stringByResolvingSymlinksInPath, null);
-  if (attributes.isNil() || ObjC.unwrap(attributes.objectForKey('NSFileType')) !== 'NSFileTypeDirectory') return false;
-  return !$.NSWorkspace.sharedWorkspace.isFilePackageAtPath(path);
+  const attributes = $.NSFileManager.defaultManager.attributesOfItemAtPathError(resolved, null);
+  if (attributes.isNil() || ObjC.unwrap(attributes.objectForKey('NSFileType')) !== 'NSFileTypeDirectory') return '';
+  return $.NSWorkspace.sharedWorkspace.isFilePackageAtPath(resolved) ? '' : resolved;
 }
 
 /**
@@ -185,4 +189,4 @@ const indexCache = {
   },
 };
 
-module.exports = { baseUrl, cachePath, environment, exists, get, indexCache, isExecutable, isPlainFolder, post, readText };
+module.exports = { baseUrl, cachePath, environment, exists, get, indexCache, isExecutable, post, readText, resolvePlainFolder };
