@@ -1,0 +1,39 @@
+#!/bin/bash
+# Copy the working tree into the Alfred of the current user. A copy that is
+# already there is updated in place. Its configuration is in prefs.plist, which
+# stays, and its hotkey is in info.plist, which is carried over.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+preferences="$(plutil -extract current raw "$HOME/Library/Application Support/Alfred/prefs.json")"
+bundle="$(plutil -extract bundleid raw "$root/workflow/info.plist")"
+target="$preferences/workflows/user.workflow.$(uuidgen)"
+
+# Print the position of the hotkey in a workflow.
+hotkey_index() {
+  local index=0 type
+  while type="$(plutil -extract "objects.$index.type" raw "$1")"; do
+    if [[ "$type" == alfred.workflow.trigger.hotkey ]]; then
+      echo "$index"
+      return
+    fi
+    index=$((index + 1))
+  done
+}
+
+for plist in "$preferences"/workflows/user.workflow.*/info.plist; do
+  if [[ "$(plutil -extract bundleid raw "$plist" 2>/dev/null || true)" == "$bundle" ]]; then
+    target="$(dirname "$plist")"
+  fi
+done
+
+stage="$(mktemp -d)"
+trap 'rm -rf "$stage"' EXIT
+"$root/scripts/build" "$stage"
+if [[ -f "$target/info.plist" ]]; then
+  hotkey="$(plutil -extract "objects.$(hotkey_index "$target/info.plist").config" xml1 -o - "$target/info.plist")"
+  plutil -replace "objects.$(hotkey_index "$stage/info.plist").config" -xml "$hotkey" "$stage/info.plist"
+fi
+mkdir -p "$target"
+cp -R "$stage/." "$target"
+echo "$target"

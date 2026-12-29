@@ -1,0 +1,5 @@
+.DS_Store
+.remember/
+.scratch/
+dist/
+node_modules/

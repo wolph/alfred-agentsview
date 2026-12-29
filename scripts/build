@@ -1,0 +1,27 @@
+#!/bin/bash
+# Assemble the workflow. The About text in Alfred comes from README.md.
+#
+# Usage: scripts/build [folder]
+#   Without a folder, dist/AgentsView-<version>.alfredworkflow is written.
+#   With a folder, the files are placed there instead.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+stage="${1:-$(mktemp -d)}"
+about="$(sed -n '/^## Usage$/,/^## Development$/p' "$root/README.md" | sed '$d')"
+
+mkdir -p "$stage"
+cp -R "$root/workflow/." "$stage"
+cp "$root/LICENSE" "$stage/LICENSE"
+plutil -replace readme -string "$about" "$stage/info.plist"
+plutil -lint -s "$stage/info.plist"
+
+if [[ $# -eq 0 ]]; then
+  version="$(plutil -extract version raw "$stage/info.plist")"
+  target="$root/dist/AgentsView-$version.alfredworkflow"
+  mkdir -p "$root/dist"
+  rm -f "$target"
+  (cd "$stage" && zip -qrX "$target" . -x '.*')
+  rm -rf "$stage"
+  echo "$target"
+fi

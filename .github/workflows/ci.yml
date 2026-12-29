@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: scripts/build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workflow
+          path: dist/*.alfredworkflow
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check that the tag matches the workflow version
+        run: test "v$(plutil -extract version raw workflow/info.plist)" = "$GITHUB_REF_NAME"
+      - run: scripts/build
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.alfredworkflow --verify-tag --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md for the changes."
+        env:
+          GH_TOKEN: ${{ github.token }}

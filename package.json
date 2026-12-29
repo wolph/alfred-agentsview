@@ -1,0 +1,15 @@
+{
+  "name": "alfred-agentsview",
+  "private": true,
+  "license": "BSD-3-Clause",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test 'tests/*.test.js'",
+    "typecheck": "tsc --project tsconfig.json",
+    "build": "scripts/build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
