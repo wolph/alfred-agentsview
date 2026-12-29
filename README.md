@@ -8,6 +8,8 @@ that are still running.
 You need [Alfred](https://www.alfredapp.com/) 5.1 or newer with the Powerpack, and
 AgentsView. The workflow was tested with AgentsView 0.52.
 
+This workflow was made with the help of an LLM.
+
 ## Usage
 
 Search your sessions via the `av` or `agents` keyword. Without a query it lists
