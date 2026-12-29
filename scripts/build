@@ -8,7 +8,10 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 stage="${1:-$(mktemp -d)}"
+images="https://raw.githubusercontent.com/wolph/alfred-agentsview/master/workflow/"
 about="$(sed -n '/^## Usage$/,/^## Development$/p' "$root/README.md" | sed '$d')"
+# The screenshots are in the workflow, so Alfred needs no network to show them.
+about="${about//"$images"/}"
 
 mkdir -p "$stage"
 cp -R "$root/workflow/." "$stage"

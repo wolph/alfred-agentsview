@@ -618,16 +618,16 @@
 			<key>config</key>
 			<dict>
 				<key>default</key>
-				<string>av</string>
+				<string>av||agents</string>
 				<key>placeholder</key>
-				<string>av</string>
+				<string>av||agents</string>
 				<key>required</key>
 				<true/>
 				<key>trim</key>
 				<true/>
 			</dict>
 			<key>description</key>
-			<string>Keyword that lists every session at most once.</string>
+			<string>Keyword that lists every session at most once. Separate several keywords with ||.</string>
 			<key>label</key>
 			<string>Session search</string>
 			<key>type</key>
