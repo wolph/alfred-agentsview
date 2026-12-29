@@ -37,6 +37,10 @@ jobs:
       - name: Check that the tag matches the workflow version
         run: test "v$(plutil -extract version raw workflow/info.plist)" = "$GITHUB_REF_NAME"
       - run: scripts/build
-      - run: gh release create "$GITHUB_REF_NAME" dist/*.alfredworkflow --verify-tag --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md for the changes."
+      - name: Take the release notes from the changelog
+        run: |
+          awk -v heading="## ${GITHUB_REF_NAME#v} " '/^## /{found = index($0, heading) == 1; next} found' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.alfredworkflow --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
