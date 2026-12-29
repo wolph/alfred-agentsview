@@ -58,6 +58,22 @@ class SearchProblem extends Error {
   }
 }
 
+/** @typedef {{baseUrl: string, main: string[], subagents: string[], unverified: string[]}} StoredIndex */
+
+/**
+ * AgentsView marks every session that holds teammate messages, which includes
+ * the session that leads the team. Only a teammate is opened by its lead.
+ *
+ * @param {Api} api
+ * @param {string} id
+ * @returns {boolean}
+ */
+function isOpenedByLead(api, id) {
+  /** @type {string} */
+  const opening = api.get(`/sessions/${encodeURIComponent(id)}`, {}, TIMEOUT_SECONDS.lookup).first_message || '';
+  return /^\s*<teammate-message[^>]*\steammate_id="team-lead"/.test(opening);
+}
+
 /**
  * Tell subagent sessions from main sessions. The search route does not say
  * which is which, so the answer comes from the session index. The index is
@@ -69,34 +85,55 @@ class SearchProblem extends Error {
  * @returns {(ids: string[]) => Set<string>}
  */
 function createSubagentLookup(api, cache, baseUrl) {
-  /** @type {{baseUrl: string, main: string[], subagents: string[]} | null} */
-  const stored = cache.read();
-  /** @type {boolean} */
-  const usable = Boolean(stored && stored.baseUrl === baseUrl && stored.main && stored.subagents);
+  /** @type {StoredIndex | null} */
+  const read = cache.read();
+  /** @type {StoredIndex} */
+  const stored =
+    read && read.baseUrl === baseUrl && read.main && read.subagents && read.unverified
+      ? read
+      : { baseUrl, main: [], subagents: [], unverified: [] };
   /** @type {Set<string>} */
-  let main = new Set(usable && stored ? stored.main : []);
+  const main = new Set(stored.main);
   /** @type {Set<string>} */
-  let subagents = new Set(usable && stored ? stored.subagents : []);
+  const subagents = new Set(stored.subagents);
+  /** @type {Set<string>} */
+  const unverified = new Set(stored.unverified);
+
+  /** @type {(ids: string[]) => void} */
+  const refresh = (ids) => {
+    /** @type {any} */
+    const index = api.get(
+      '/sessions/sidebar-index',
+      { include_children: true, include_one_shot: true, include_automated: true },
+      TIMEOUT_SECONDS.exact,
+    );
+    for (const session of index.sessions || []) {
+      if (session.relationship_type === 'subagent') {
+        subagents.add(session.id);
+        main.delete(session.id);
+        unverified.delete(session.id);
+      } else if (session.is_teammate && !subagents.has(session.id) && !main.has(session.id)) {
+        unverified.add(session.id);
+      } else if (!subagents.has(session.id) && !unverified.has(session.id)) {
+        main.add(session.id);
+      }
+    }
+    // A session that the index leaves out would cause a new fetch every time.
+    for (const id of ids) if (!subagents.has(id) && !unverified.has(id)) main.add(id);
+  };
 
   return (ids) => {
-    if (ids.some((id) => !main.has(id) && !subagents.has(id))) {
-      /** @type {any} */
-      const index = api.get(
-        '/sessions/sidebar-index',
-        { include_children: true, include_one_shot: true, include_automated: true },
-        TIMEOUT_SECONDS.exact,
-      );
-      /** @type {any[]} */
-      const sessions = index.sessions || [];
-      subagents = new Set(
-        sessions
-          .filter((session) => session.relationship_type === 'subagent' || session.is_teammate)
-          .map((session) => session.id),
-      );
-      // A session that the index leaves out would cause a new fetch every time,
-      // so every id seen so far is kept.
-      main = new Set([...main, ...ids, ...sessions.map((session) => session.id)].filter((id) => !subagents.has(id)));
-      cache.write({ baseUrl, main: [...main], subagents: [...subagents] });
+    /** @type {boolean} */
+    const hasUnknown = ids.some((id) => !main.has(id) && !subagents.has(id) && !unverified.has(id));
+    if (hasUnknown) refresh(ids);
+    /** @type {string[]} */
+    const pending = ids.filter((id) => unverified.has(id));
+    for (const id of pending) {
+      (isOpenedByLead(api, id) ? subagents : main).add(id);
+      unverified.delete(id);
+    }
+    if (hasUnknown || pending.length > 0) {
+      cache.write({ baseUrl, main: [...main], subagents: [...subagents], unverified: [...unverified] });
     }
     return new Set(ids.filter((id) => subagents.has(id)));
   };

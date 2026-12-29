@@ -46,7 +46,8 @@ Both keywords take filters, anywhere in the query:
 A period is a number followed by `h`, `d`, `w`, `m` (months) or `y`. Part of a
 name is enough for a project, an agent or a machine, and an exact name wins.
 
-Subagent sessions are hidden by default, because they can easily outnumber the
+Subagent sessions, and those of teammates in an agent team, are hidden by default
+because they can easily outnumber the
 sessions you started yourself.
 
 ## Configuration

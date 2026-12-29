@@ -13,7 +13,8 @@ A session that a person started.
 _Avoid_: Root session, parent
 
 **Subagent session**:
-A session that another session started.
+A session that another session started, either as a subagent or as a teammate in
+an agent team. The session that leads the team is a main session.
 _Avoid_: Child session, sidechain
 
 **Match**:

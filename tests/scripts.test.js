@@ -145,6 +145,36 @@ test('a project folder that is gone is reported', options, async () => {
   assert.equal(await execute('act.js', 'a', { action: 'folder' }), 'The project folder no longer exists: /spam/eggs');
 });
 
+test('a project folder that would start a program is not opened', options, async () => {
+  for (const name of ['Spam.app', 'spam.command']) {
+    /** @type {string} */
+    const target = path.join(cache, name);
+    if (name.endsWith('.app')) fs.mkdirSync(target);
+    else fs.writeFileSync(target, '#!/bin/sh\n', { mode: 0o755 });
+    responses = { '/sessions/a/directory': { path: target } };
+    assert.match(await execute('act.js', 'a', { action: 'folder' }), /^Not opened, because it is not a plain folder/);
+  }
+});
+
+test('start waits until the service answers', options, async () => {
+  /** @type {string} */
+  const program = path.join(cache, 'slow');
+  fs.writeFileSync(program, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  /** @type {http.Server} */
+  const late = http.createServer((_request, response) => response.end('{}'));
+  await new Promise((resolve) => late.listen(0, '127.0.0.1', () => resolve(undefined)));
+  /** @type {number} */
+  const port = /** @type {import('node:net').AddressInfo} */ (late.address()).port;
+  await new Promise((resolve) => late.close(resolve));
+  setTimeout(() => late.listen(port, '127.0.0.1'), 1500);
+  /** @type {any} */
+  const output = JSON.parse(
+    await execute('act.js', 'spam', { action: 'start-sessions', agentsview_path: program, agentsview_url: `http://127.0.0.1:${port}` }),
+  );
+  late.close();
+  assert.equal(output.alfredworkflow.variables.start_error, '');
+});
+
 test('start does not wait for the service that stays behind', options, async () => {
   /** @type {string} */
   const program = path.join(cache, 'service');

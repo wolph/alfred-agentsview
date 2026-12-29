@@ -80,6 +80,7 @@ test('an empty query lists recent main sessions, also those with one prompt', ()
   const { output, calls } = perform('', {
     '/sessions': { sessions: [session('a'), session('mate')] },
     '/sessions/sidebar-index': { sessions: [{ id: 'a' }, { id: 'mate', is_teammate: true }] },
+    '/sessions/mate': { first_message: '<teammate-message teammate_id="team-lead"> Count the spam.' },
   });
   assert.deepEqual(titles(output), ['Session a']);
   assert.match(output.items[0].subtitle, /spam · claude · 12 messages$/);
@@ -99,12 +100,27 @@ test('a name match links to the session, and its id is encoded', () => {
   assert.equal(output.items[0].arg, 'http://localhost:1/sessions/server~codex%3A1');
 });
 
+test('the session that leads a team is a main session', () => {
+  /** @type {Record<string, any>} */
+  const responses = {
+    '/search': { results: [result('lead'), result('mate')] },
+    '/sessions/sidebar-index': { sessions: [{ id: 'lead', is_teammate: true }, { id: 'mate', is_teammate: true }] },
+    '/sessions/lead': { first_message: 'Another Claude session sent a message: <teammate-message teammate_id="eggs"> Done.' },
+    '/sessions/mate': { first_message: '<teammate-message teammate_id="team-lead"> Count the spam.' },
+  };
+  const { output, written } = perform('jack', responses);
+  assert.deepEqual(titles(output), ['Session lead']);
+  const again = perform('jack', responses, { stored: written[written.length - 1] });
+  assert.deepEqual(titles(again.output), ['Session lead']);
+  assert.deepEqual(again.calls.map((call) => call.path), ['/machines', '/search']);
+});
+
 test('subagent sessions are hidden, and sub: brings them back', () => {
   /** @type {Record<string, any>} */
   const responses = {
-    '/search': { results: [result('main'), result('child'), result('mate')] },
+    '/search': { results: [result('main'), result('child'), result('other')] },
     '/sessions/sidebar-index': {
-      sessions: [{ id: 'main' }, { id: 'child', relationship_type: 'subagent' }, { id: 'mate', is_teammate: true }],
+      sessions: [{ id: 'main' }, { id: 'child', relationship_type: 'subagent' }, { id: 'other', relationship_type: 'subagent' }],
     },
   };
   assert.deepEqual(titles(perform('jack', responses).output), ['Session main']);
@@ -115,7 +131,7 @@ test('subagent sessions are hidden, and sub: brings them back', () => {
 
 test('the session index is only fetched for an unknown session', () => {
   /** @type {any} */
-  const stored = { baseUrl: 'http://localhost:1', main: ['a'], subagents: ['b'] };
+  const stored = { baseUrl: 'http://localhost:1', main: ['a'], subagents: ['b'], unverified: [] };
   const known = perform('jack', { '/search': { results: [result('a'), result('b')] } }, { stored });
   assert.deepEqual(titles(known.output), ['Session a']);
   assert.equal(known.written.length, 0);

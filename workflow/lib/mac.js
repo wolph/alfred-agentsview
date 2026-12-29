@@ -2,6 +2,7 @@
 'use strict';
 
 ObjC.import('Foundation');
+ObjC.import('AppKit');
 ObjC.import('CFNetwork');
 ObjC.import('stdlib');
 
@@ -127,6 +128,17 @@ function exists(path) {
 
 /**
  * @param {string} path
+ * @returns {boolean} Whether the path is a plain folder, so not an app or another package.
+ */
+function isPlainFolder(path) {
+  /** @type {any} */
+  const attributes = $.NSFileManager.defaultManager.attributesOfItemAtPathError($(path).stringByResolvingSymlinksInPath, null);
+  if (attributes.isNil() || ObjC.unwrap(attributes.objectForKey('NSFileType')) !== 'NSFileTypeDirectory') return false;
+  return !$.NSWorkspace.sharedWorkspace.isFilePackageAtPath(path);
+}
+
+/**
+ * @param {string} path
  * @returns {boolean}
  */
 function isExecutable(path) {
@@ -173,4 +185,4 @@ const indexCache = {
   },
 };
 
-module.exports = { baseUrl, cachePath, environment, exists, get, indexCache, isExecutable, post, readText };
+module.exports = { baseUrl, cachePath, environment, exists, get, indexCache, isExecutable, isPlainFolder, post, readText };

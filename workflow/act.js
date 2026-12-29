@@ -9,6 +9,8 @@ const load = eval($.NSString.stringWithContentsOfFileEncodingError('lib/load.js'
 const mac = load('mac');
 /** @type {number} */
 const TIMEOUT_SECONDS = 10;
+/** @type {number} */
+const START_SECONDS = 15;
 /** @type {string[]} */
 const BINARY_PATHS = [
   '/opt/homebrew/bin/agentsview',
@@ -61,6 +63,8 @@ function openFolder(id) {
   const path = mac.get(`${sessionPath(id)}/directory`, {}, TIMEOUT_SECONDS).path || '';
   if (!path) return 'AgentsView has no project folder for this session';
   if (!mac.exists(path)) return `The project folder no longer exists: ${path}`;
+  // Opening anything but a folder would start it.
+  if (!mac.isPlainFolder(path)) return `Not opened, because it is not a plain folder: ${path}`;
   $.NSWorkspace.sharedWorkspace.openURL($.NSURL.fileURLWithPath(path));
   return '';
 }
@@ -103,12 +107,32 @@ function runDaemonStart(binary) {
   try {
     // The service inherits the output of the command, so a pipe would never close.
     application.doShellScript(`${quote(binary)} daemon start > ${quote(log)} 2>&1 < /dev/null`);
-    return '';
   } catch (_error) {
     /** @type {string[]} */
     const lines = mac.readText(log).trim().split('\n');
     return `AgentsView did not start: ${lines[lines.length - 1] || 'no reason given'}`;
   }
+  return waitForAnswer();
+}
+
+/**
+ * The command can return before the service accepts requests.
+ *
+ * @returns {string} Why there is no answer, or an empty string.
+ */
+function waitForAnswer() {
+  /** @type {number} */
+  const deadline = Date.now() + START_SECONDS * 1000;
+  while (Date.now() < deadline) {
+    try {
+      mac.get('/machines', {}, 2);
+      return '';
+    } catch (error) {
+      if (error.kind !== 'refused' && error.kind !== 'timeout') return error.message;
+      delay(0.2);
+    }
+  }
+  return `AgentsView was started, but ${mac.baseUrl()} does not answer. Check the address in the Workflow's Configuration.`;
 }
 
 /** @type {Record<string, (argument: string) => string>} */
